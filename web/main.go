@@ -59,8 +59,41 @@ func runReadiness(args []string) {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if len(args) == 3 && args[0] == "image" && (args[1] == "original" || args[1] == "broken") {
-		log.Fatal(http.ListenAndServe(":8080", image(args[1], args[2])))
+	if len(args) == 3 {
+		switch args[0] {
+		case "image":
+			if args[1] == "original" || args[1] == "broken" {
+				log.Fatal(http.ListenAndServe(":8080", image(args[1], args[2])))
+			}
+		case "watch":
+			runRevisionClient(args[1], args[2])
+		case "get":
+			if err := probeRevision(args[1], args[2]); err != nil {
+				log.Fatal(err)
+			}
+			return
+		case "read":
+			readPeer(args[1], args[2])
+			return
+		case "transfer":
+			runTransfer(args[1], args[2])
+			return
+		}
+	}
+	if len(args) == 2 {
+		switch args[0] {
+		case "survivor":
+			printSurvivor(args[1])
+		case "sample":
+			sampleWork(args[1])
+		case "hold":
+			holdWork(args[1])
+		case "restart":
+			observeRestart(args[1])
+		default:
+			log.Fatal("unknown readiness client")
+		}
+		return
 	}
 	if len(args) == 1 {
 		switch args[0] {
@@ -75,7 +108,7 @@ func runReadiness(args []string) {
 			return
 		}
 	}
-	log.Fatal("usage: web readiness apply|withdrawal|replica|drain|image original|broken PEER")
+	log.Fatal("usage: web readiness apply|withdrawal|replica|drain|image|watch|get|read|transfer|survivor|sample|hold|restart ...")
 }
 
 // A filesystem socket keeps controls out of the Pod network, including its loopback.
@@ -98,6 +131,9 @@ func controls(change func(string) bool) {
 				// Acknowledge before terminating the process and its open sockets.
 				if line == "exit\n" {
 					os.Exit(1)
+				}
+				if line == "done\n" {
+					os.Exit(0)
 				}
 			}
 			conn.Close()
