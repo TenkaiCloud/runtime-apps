@@ -6,6 +6,17 @@ on:
   workflow_dispatch:
 
 jobs:
+  build-targets:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t stages-server whoami-stages
+      - run: docker build -t stages-worker --target worker whoami-stages
+      - run: docker image inspect -f '{{json .Config.Healthcheck}}' stages-server | grep -q wget
+      - run: test "$(docker image inspect -f '{{json .Config.Healthcheck}}' stages-worker)" = null
+
   image:
     runs-on: ubuntu-latest
     strategy:
