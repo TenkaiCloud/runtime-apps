@@ -30,6 +30,22 @@ jobs:
           test "$(status)" = 200
           docker exec "$id" web control fail
           test "$(status)" = 503
+      - name: Verify that a stopped Wiki needs its SQLite journal
+        run: |
+          docker build -f files/Dockerfile -t files .
+          volume=$(mktemp -d)
+          chmod 1777 "$volume"
+          id=$(docker run -d -v "$volume:/tmp" -p 127.0.0.1::8080 files wiki replace)
+          trap 'docker rm -f "$id"' EXIT
+          url="http://$(docker port "$id" 8080)"
+          curl --retry 5 --retry-connrefused -fsS "$url/"
+          test "$(curl -fsS "$url/before")" = before
+          docker stop "$id"
+          test "$(docker inspect -f '{{.State.ExitCode}}' "$id")" = 0
+          # A database-only backup must lose the row. Otherwise the restore scenario cannot catch a missing WAL.
+          cp "$volume/wiki.db" "$volume/without-journal.db"
+          test "$(sqlite3 -readonly "$volume/without-journal.db" 'SELECT count(*) FROM wiki')" = 0
+          test "$(sqlite3 -readonly "$volume/wiki.db" 'SELECT note FROM wiki')" = before
 
   image:
     needs: build-targets
@@ -70,6 +86,8 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      - if: matrix.app == 'files'
+        run: go mod download
       - run: go test ./${{ matrix.app }}/...
         env:
           GOPROXY: off

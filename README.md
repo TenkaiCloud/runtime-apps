@@ -1,6 +1,6 @@
 # Runtime apps
 
-This is the default repository for Tenkai test applications. Use a separate repository only when the test depends on the repository itself or a different toolchain. Applications, probes and tests use only the Go standard library. Run `go test ./...` on Linux with Go 1.27.
+This is the default repository for Tenkai test applications. Use a separate repository only when the test depends on the repository itself or a different toolchain. Prefer the Go standard library. Files uses the pure Go driver `modernc.org/sqlite` to leave real transactions in a SQLite write-ahead log. Run `go test ./...` on Linux with Go 1.27.
 
 These applications deliberately fail on disposable test clusters. Run them on isolated networks, never in production. Build an image from the root with `docker build -f APP/Dockerfile -t APP .`, replacing `APP` with the directory name.
 

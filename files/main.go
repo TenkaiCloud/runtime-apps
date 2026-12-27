@@ -16,6 +16,12 @@ import (
 func main() {
 	args := os.Args[1:]
 	switch {
+	case len(args) == 2 && args[0] == "wiki":
+		serveWiki(args[1])
+	case len(args) == 2 && args[0] == "volume":
+		volumeWriter(args[1])
+	case len(args) == 2 && args[0] == "first-read":
+		firstRead(args[1])
 	case len(args) > 0 && args[0] == "serve":
 		serve(args[1:])
 	case len(args) == 1 && (args[0] == "start" || args[0] == "starts"):
@@ -58,7 +64,7 @@ func main() {
 		time.Sleep(4 * time.Second)
 		appendSync("/tmp/events", "stop"+suffix)
 	default:
-		log.Fatal("usage: files serve [flags] | start | starts | writer VERSION | journal")
+		log.Fatal("usage: files serve [flags] | start | starts | writer VERSION | journal | wiki replace|append | volume normal|large|blocked|crash | first-read HOST")
 	}
 }
 
