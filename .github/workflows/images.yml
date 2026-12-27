@@ -80,6 +80,7 @@ jobs:
           - app: files
           - app: lifecycle
           - app: load
+          - app: observer
           - app: panel
           - app: payments
           - app: queue

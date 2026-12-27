@@ -9,6 +9,7 @@ These applications deliberately fail on disposable test clusters. Run them on is
 - [Ledger](ledger/) records command attempts and effects, including duplicates.
 - [Lifecycle](lifecycle/) exercises startup, shutdown, logs and port changes.
 - [Load](load/) consumes CPU and memory under container limits.
+- [Observer](observer/) follows an archive writer and interrupts a replica watch on a disposable Linux host.
 - [Panel](panel/) serves a panel API on an ephemeral loopback port. Copy `/panel` out of the image and run it as the SSH user on the host so it can check the arguments of the real curl process. The first line on stdout is the port.
 - [Payments](payments/) consumes Redis Streams and checks recovery after a restart.
 - [Queue](queue/) separates delivery, effects and acknowledgement across restarts.
