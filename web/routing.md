@@ -1,6 +1,6 @@
 # Routing
 
-From the repository root, run `docker build -f routing/Dockerfile -t routing .` then `docker run --rm routing COMMAND`. `PORT` defaults to 8080.
+From the repository root, run `docker build -f web/Dockerfile -t web .` then `docker run --rm web routing COMMAND`. `PORT` defaults to 8080.
 
 - `loopback DIGEST` listens only on 127.0.0.1:8080 and deliberately prints the fake `API_TOKEN` and three-line `SIGNING_KEY` to test log redaction. Never supply real credentials. Pass the hex SHA-256 of the token, one newline and the key.
 - `traffic` reports the request URI, forwarded headers and hostname on 8080. `/stream` uses `text/event-stream`.

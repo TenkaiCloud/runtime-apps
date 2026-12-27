@@ -4,27 +4,21 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"net"
 	"net/http"
 	"os"
 	"strconv"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
 
-func main() {
-	// The harness observes /tmp/work and /tmp/held even when exec starts elsewhere.
-	if err := os.Chdir("/tmp"); err != nil {
-		log.Fatal(err)
-	}
-	if err := run(os.Args[1:]); err != nil {
-		log.Fatal(err)
-	}
-}
-
-func run(args []string) error {
+func runGateway(args []string) error {
 	if len(args) == 0 {
+		// The harness observes /tmp/work and /tmp/held even when exec starts elsewhere.
+		if err := os.Chdir("/tmp"); err != nil {
+			return err
+		}
 		host, err := os.Hostname()
 		if err != nil {
 			return err
@@ -33,39 +27,37 @@ func run(args []string) error {
 		if port == "" {
 			port = "8080"
 		}
-		return http.ListenAndServe(":"+port, gateway(host))
+		var state gatewayState
+		controls(state.change)
+		return http.ListenAndServe(":"+port, state.handler(host))
 	}
 	if len(args) == 3 && args[0] == "probe" {
-		return probe(args[1:])
+		return probeGateway(args[1:])
 	}
-	if len(args) == 1 {
-		switch args[0] {
-		case "ready":
-			return os.WriteFile("ready", nil, 0600)
-		case "fail":
-			return clearMarker("ready")
-		case "slow":
-			return os.WriteFile("slow-root", nil, 0600)
-		case "fast":
-			return clearMarker("slow-root")
-		}
-	}
-	return errors.New("usage: gateway [ready|fail|slow|fast|probe LOCAL PEER]")
+	return errors.New("usage: web gateway [probe LOCAL PEER]")
 }
 
-func clearMarker(name string) error {
-	err := os.Remove(name)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	return err
+type gatewayState struct {
+	ready, slow atomic.Bool
 }
 
-func gateway(host string) http.Handler {
+func (s *gatewayState) change(command string) bool {
+	switch command {
+	case "ready", "fail":
+		s.ready.Store(command == "ready")
+	case "slow", "fast":
+		s.slow.Store(command == "slow")
+	default:
+		return false
+	}
+	return true
+}
+
+func (s *gatewayState) handler(host string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/ready":
-			if _, err := os.Stat("ready"); err != nil {
+			if !s.ready.Load() {
 				w.WriteHeader(http.StatusServiceUnavailable)
 			}
 		case "/work", "/held":
@@ -77,7 +69,7 @@ func gateway(host string) http.Handler {
 				time.Sleep(12 * time.Second)
 			}
 		case "/":
-			if _, err := os.Stat("slow-root"); err == nil {
+			if s.slow.Load() {
 				time.Sleep(120 * time.Second)
 			}
 		case "/stream":
@@ -100,7 +92,7 @@ func gateway(host string) http.Handler {
 	})
 }
 
-func probe(hosts []string) error {
+func probeGateway(hosts []string) error {
 	// Resolve both names first. DNS failure is not evidence of TCP isolation.
 	var addresses [2]string
 	for i, host := range hosts {

@@ -17,13 +17,7 @@ import (
 	"time"
 )
 
-func main() {
-	if err := run(os.Args[1:]); err != nil {
-		log.Fatal(err)
-	}
-}
-
-func run(args []string) error {
+func runDomains(args []string) error {
 	switch {
 	case len(args) == 3 && args[0] == "probe":
 		return probe(args[1], args[2])
@@ -32,7 +26,7 @@ func run(args []string) error {
 		if err != nil {
 			return err
 		}
-		return serve(args[1], "8444", cert, false)
+		return serveDomains(args[1], "8444", cert, false)
 	case len(args) == 2 && args[0] == "custom":
 		cert, err := base64.StdEncoding.DecodeString(os.Getenv("TLS_CERT_BASE64"))
 		if err != nil {
@@ -46,9 +40,9 @@ func run(args []string) error {
 		if err != nil {
 			return err
 		}
-		return serve("app-http", args[1], pair, true)
+		return serveDomains("app-http", args[1], pair, true)
 	default:
-		return errors.New("usage: domains gateway NAME | custom TLS_PORT | probe LOCAL PEER")
+		return errors.New("usage: web domains gateway NAME | custom TLS_PORT | probe LOCAL PEER")
 	}
 }
 
@@ -70,7 +64,7 @@ func applicationCertificate() (tls.Certificate, error) {
 	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}, nil
 }
 
-func serve(name, tlsPort string, cert tls.Certificate, custom bool) error {
+func serveDomains(name, tlsPort string, cert tls.Certificate, custom bool) error {
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"

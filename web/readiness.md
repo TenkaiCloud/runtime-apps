@@ -3,16 +3,16 @@
 Use only on disposable test clusters. From the repository root:
 
 ```sh
-go test ./readiness
-docker build -f readiness/Dockerfile -t readiness .
-docker run --rm --name web -e MODE=example -e PORT=9090 -p 127.0.0.1:9090:9090 readiness apply
+go test ./web
+docker build -f web/Dockerfile -t web .
+docker run --rm --name web -e MODE=example -e PORT=9090 -p 127.0.0.1:9090:9090 web readiness apply
 ```
 
-In another terminal, `curl -i http://127.0.0.1:9090/ready` returns 503. Run `docker exec web readiness control ready` and repeat the request for 200. The control socket is `/tmp/readiness.sock` inside the container. Use one server per container, with a private writable `/tmp`.
+In another terminal, `curl -i http://127.0.0.1:9090/ready` returns 503. Run `docker exec web web control ready` and repeat the request for 200. The control socket is `/tmp/web.sock` inside the container. Use one server per container, with a private writable `/tmp`.
 
 ## Client changes
 
-Set the Web command to `/usr/local/bin/readiness MODE_NAME` with the arguments below. Run `kubectl exec POD -c web -- readiness control COMMAND` on the target Pod instead of issuing HTTP mutations from the peer. Keep observations separate: a command returning success says nothing about traffic, readiness or restarts.
+Set the Web command to `/usr/local/bin/web readiness MODE_NAME` with the arguments below. Run `kubectl exec POD -c web -- web control COMMAND` on the target Pod instead of issuing HTTP mutations from the peer. Keep observations separate: a command returning success says nothing about traffic, readiness or restarts.
 
 * `apply` requires `MODE` and `PORT` (8080 or 9090). Both ports listen. GET returns `hostname listening-port sha256(MODE)` with a hex digest. Only `/ready` can return 503. Both ports start ready for PORT=8080, blocked otherwise. Use `control ready` instead of POST `/`. Repeat the peer GET and verify a timeout, not a refusal, on the other port. Continue sampling the Service throughout.
 * `withdrawal` listens on 8080. GET returns `hostname sha256(MODE)`. `/ready` starts at 200 only for `MODE` beginning with `serve:`. Select the first running Pod by name and IP, run `control ready` on that Pod alone and check its digest from the peer. Observe both revisions through DNS.

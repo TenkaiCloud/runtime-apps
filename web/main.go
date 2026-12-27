@@ -13,11 +13,32 @@ import (
 	"time"
 )
 
-const socket = "/tmp/readiness.sock"
+const socket = "/tmp/web.sock"
 
 func main() {
 	args := os.Args[1:]
-	if len(args) > 1 && args[0] == "control" {
+	if len(args) == 0 {
+		args = []string{"gateway"}
+	}
+	switch args[0] {
+	case "gateway":
+		if err := runGateway(args[1:]); err != nil {
+			log.Fatal(err)
+		}
+	case "domains":
+		if err := runDomains(args[1:]); err != nil {
+			log.Fatal(err)
+		}
+	case "routing":
+		runRouting(args[1:])
+	case "maintenance":
+		runMaintenance(args[1:])
+	case "readiness":
+		runReadiness(args[1:])
+	case "control":
+		if len(args) < 2 {
+			log.Fatal("missing control command")
+		}
 		conn, err := net.DialTimeout("unix", socket, 3*time.Second)
 		if err != nil {
 			log.Fatal(err)
@@ -28,8 +49,12 @@ func main() {
 		if line, err := bufio.NewReader(conn).ReadString('\n'); err != nil || line != "ok\n" {
 			log.Fatal("control failed")
 		}
-		return
+	default:
+		log.Fatal("usage: web gateway|domains|routing|maintenance|readiness|control ...")
 	}
+}
+
+func runReadiness(args []string) {
 	host, err := os.Hostname()
 	if err != nil {
 		log.Fatal(err)
@@ -50,7 +75,7 @@ func main() {
 			return
 		}
 	}
-	log.Fatal("usage: readiness apply|withdrawal|replica|drain|image original|broken PEER|control COMMAND")
+	log.Fatal("usage: web readiness apply|withdrawal|replica|drain|image original|broken PEER")
 }
 
 // A filesystem socket keeps controls out of the Pod network, including its loopback.

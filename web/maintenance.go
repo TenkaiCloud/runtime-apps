@@ -19,20 +19,20 @@ import (
 	"time"
 )
 
-func main() {
-	if len(os.Args) == 3 && os.Args[1] == "probe" {
-		if err := probe(os.Args[2]); err != nil {
+func runMaintenance(args []string) {
+	if len(args) == 2 && args[0] == "probe" {
+		if err := probeMaintenance(args[1]); err != nil {
 			log.Fatal(err)
 		}
 		return
 	}
-	if len(os.Args) != 2 {
-		log.Fatal("usage: maintenance NAME | maintenance probe HOST")
+	if len(args) != 1 {
+		log.Fatal("usage: web maintenance NAME | probe HOST")
 	}
 	stop, cancel := signal.NotifyContext(context.Background(), syscall.SIGTERM)
 	defer cancel()
 	startRPC(stop.Done())
-	web := &http.Server{Addr: ":8080", Handler: application(os.Args[1], stop.Done())}
+	web := &http.Server{Addr: ":8080", Handler: application(args[0], stop.Done())}
 	go func() {
 		if err := web.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 			log.Fatal(err)
@@ -103,7 +103,7 @@ func websocket(w http.ResponseWriter, r *http.Request, stop <-chan struct{}) {
 	conn.Write([]byte{0x88, 2, 0x03, 0xe8}) // Normal closure, code 1000.
 }
 
-func probe(host string) error {
+func probeMaintenance(host string) error {
 	client := http.Client{Timeout: 4 * time.Second}
 	resp, err := client.Get("http://" + net.JoinHostPort(host, "8080") + "/")
 	if err != nil {

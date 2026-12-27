@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-func main() {
+func runRouting(args []string) {
 	host, err := os.Hostname()
 	if err != nil {
 		log.Fatal(err)
@@ -24,7 +24,6 @@ func main() {
 	if port == "" {
 		port = "8080"
 	}
-	args := os.Args[1:]
 	switch {
 	case len(args) == 2 && args[0] == "loopback":
 		// Only print the synthetic canaries whose digest the redaction scenario supplied.
@@ -89,7 +88,7 @@ func main() {
 			}
 		})
 	default:
-		log.Fatal("usage: routing loopback DIGEST|traffic|private|compression|host NAME|tcp|tcp-identify|internal VERSION|internal-broken VERSION|replica")
+		log.Fatal("usage: web routing loopback DIGEST|traffic|private|compression|host NAME|tcp|tcp-identify|internal VERSION|internal-broken VERSION|replica")
 	}
 }
 

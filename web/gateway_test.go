@@ -10,7 +10,8 @@ import (
 
 func TestReadinessDoesNotStopWork(t *testing.T) {
 	t.Chdir(t.TempDir())
-	server := httptest.NewServer(gateway("replica-a"))
+	var state gatewayState
+	server := httptest.NewServer(state.handler("replica-a"))
 	defer server.Close()
 	check := func(path string, status int) {
 		t.Helper()
@@ -29,8 +30,8 @@ func TestReadinessDoesNotStopWork(t *testing.T) {
 	}
 	control := func(cmd string) {
 		t.Helper()
-		if err := run([]string{cmd}); err != nil {
-			t.Fatal(err)
+		if !state.change(cmd) {
+			t.Fatal("rejected command", cmd)
 		}
 	}
 	check("/ready", 503)

@@ -16,23 +16,34 @@ jobs:
       - run: docker build -t stages-worker --target worker whoami-stages
       - run: docker image inspect -f '{{json .Config.Healthcheck}}' stages-server | grep -q wget
       - run: test "$(docker image inspect -f '{{json .Config.Healthcheck}}' stages-worker)" = null
+      - name: Check readiness through the local control socket and public listener
+        run: |
+          docker build -f web/Dockerfile -t web .
+          id=$(docker run -d --rm -p 127.0.0.1::8080 web)
+          trap 'docker rm -f "$id"' EXIT
+          url="http://$(docker port "$id" 8080)/ready"
+          # Retry startup on /work. Retrying the expected 503 on /ready would hide transitions.
+          curl --retry 5 --retry-connrefused -fsS "${url%ready}work"
+          status() { curl -sS -o /dev/null -w '%{http_code}' "$url"; }
+          test "$(status)" = 503
+          docker exec "$id" web control ready
+          test "$(status)" = 200
+          docker exec "$id" web control fail
+          test "$(status)" = 503
 
   image:
+    needs: build-targets
     runs-on: ubuntu-latest
     strategy:
       matrix:
         include:
-          - app: domains
           - app: files
-          - app: gateway
           - app: lifecycle
           - app: load
-          - app: maintenance
           - app: payments
           - app: queue
-          - app: routing
           - app: ledger
-          - app: readiness
+          - app: web
           # Rollbacks and draining require different manifests, not two tags on one image.
           - app: files
             suffix: -b
@@ -40,14 +51,14 @@ jobs:
           - app: ledger
             suffix: -b
             args: REVISION=B
-          - app: readiness
+          - app: web
             suffix: -replacement
             args: REVISION=replacement
           # Keep the image's native extra/healthcheck and its five retries.
           - app: lifecycle
             suffix: -kuma
             args: RUNTIME=docker.io/louislam/uptime-kuma@sha256:431fee3be822b04861cf0e35daf4beef6b7cb37391c5f26c3ad6e12ce280fe18
-          - app: readiness
+          - app: web
             suffix: -kuma
             args: RUNTIME=docker.io/louislam/uptime-kuma@sha256:431fee3be822b04861cf0e35daf4beef6b7cb37391c5f26c3ad6e12ce280fe18
     permissions:
