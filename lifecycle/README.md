@@ -9,6 +9,7 @@ For slow starts with image probes, use the `-kuma` variant. It inherits the real
 - `logs` deliberately prints synthetic `API_TOKEN` and `DATABASE_URL` values across 31 lines to exercise log redaction. Never supply real credentials.
 - `flood` prints 64,000 lines of 1,000 characters then `done writing`. Both log modes stay alive until SIGTERM.
 - `unreachable` reports a queue failure on stderr and exits 1 after five seconds.
+- `stamp` prints `STAMP` for a Scheduled Job. `A` waits 120 seconds after printing and exits 0 so the next rollout overlaps the Run. `B` exits 23 immediately. Any other value fails with exit code 1.
 - `worker` prints `worker HOST` and exits on SIGTERM. If `/tmp/consumer-exit` is a FIFO, it creates `/tmp/consumer-exit.ready` and waits for the writer to close before exiting.
 - `shutdown` serves `ready` on 8080, then `SIGTERM` after that signal. Use SIGKILL to stop it.
 - `port` listens on `PORT` and returns the connection's local port.

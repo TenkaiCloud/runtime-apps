@@ -40,6 +40,17 @@ func main() {
 		fmt.Fprintln(os.Stderr, "cannot reach the queue")
 		time.Sleep(5 * time.Second)
 		os.Exit(1)
+	case len(os.Args) == 2 && os.Args[1] == "stamp":
+		switch os.Getenv("STAMP") {
+		case "A":
+			fmt.Println("A")
+			time.Sleep(120 * time.Second)
+		case "B":
+			fmt.Println("B")
+			os.Exit(23)
+		default:
+			log.Fatal("STAMP must be A or B")
+		}
 	case len(os.Args) == 2 && os.Args[1] == "worker":
 		worker()
 	case len(os.Args) == 2 && os.Args[1] == "shutdown":
@@ -56,7 +67,7 @@ func main() {
 	case len(os.Args) == 4 && os.Args[1] == "probe" && os.Args[2] == "--status":
 		probe(os.Args[3], true)
 	default:
-		log.Fatal("usage: lifecycle console | logs | flood | unreachable | worker | shutdown | port | start [--port PORT] SECONDS [JOURNAL] | probe [--status] URL")
+		log.Fatal("usage: lifecycle console | logs | flood | unreachable | stamp | worker | shutdown | port | start [--port PORT] SECONDS [JOURNAL] | probe [--status] URL")
 	}
 }
 
