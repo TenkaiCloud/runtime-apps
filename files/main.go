@@ -22,6 +22,8 @@ func main() {
 		volumeWriter(args[1])
 	case len(args) == 2 && args[0] == "first-read":
 		firstRead(args[1])
+	case len(args) == 2 && args[0] == "migrate":
+		migrate(args[1])
 	case len(args) == 1 && args[0] == "seed":
 		// Keep the first restore observable while the second volume still holds the candidate's note.
 		for i := 1; i <= 20000; i++ {
@@ -79,7 +81,39 @@ func main() {
 		time.Sleep(4 * time.Second)
 		appendSync("/tmp/events", "stop"+suffix)
 	default:
-		log.Fatal("usage: files serve [flags] | seed | candidate | start | starts | writer VERSION | journal | wiki replace|append | volume normal|large|blocked|crash | first-read HOST")
+		log.Fatal("usage: files serve [flags] | migrate conflict|fail|wait|apply | seed | candidate | start | starts | writer VERSION | journal | wiki replace|append | volume normal|large|blocked|crash | first-read HOST")
+	}
+}
+
+func migrate(mode string) {
+	writeNote := func(value string) {
+		if err := os.WriteFile("/data/note", []byte(value+"\n"), 0644); err != nil {
+			log.Fatal(err)
+		}
+	}
+	switch mode {
+	case "conflict":
+		fmt.Fprintln(os.Stderr, "relation already exists")
+		os.Exit(3)
+	case "fail":
+		note, err := os.ReadFile("/data/note")
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Print(string(note))
+		writeNote("half")
+		time.Sleep(15 * time.Second)
+		os.Exit(3)
+	case "wait":
+		fmt.Println("waiting for a lock")
+		for {
+			writeNote("half")
+			time.Sleep(time.Second)
+		}
+	case "apply":
+		writeNote("migrated")
+	default:
+		log.Fatal("usage: files migrate conflict|fail|wait|apply")
 	}
 }
 
