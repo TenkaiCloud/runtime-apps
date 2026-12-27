@@ -74,11 +74,23 @@ func runRouting(args []string) {
 			go serve("8080", index(args[1]))
 		}
 		tcp("9000", func(c net.Conn) {
-			// A client may half-close after connecting. Keep the release visible until shutdown.
-			if _, err := fmt.Fprintln(c, args[1]); err == nil {
-				time.Sleep(time.Hour)
+			if _, err := fmt.Fprintln(c, args[1]); err != nil {
+				return
+			}
+			// Only short probes signal completion. EOF can be a half-close from a holder.
+			until := time.Now().Add(time.Hour)
+			c.SetReadDeadline(until)
+			var signal [len("done\n")]byte
+			if _, err := io.ReadFull(c, signal[:]); err == io.EOF {
+				time.Sleep(time.Until(until))
 			}
 		})
+	case len(args) == 2 && args[0] == "internal-probe":
+		probeInternal(args[1])
+	case len(args) == 2 && args[0] == "internal-hold":
+		holdInternal(args[1])
+	case len(args) == 2 && args[0] == "internal-once":
+		fmt.Println(internalVersion(args[1], 2*time.Second))
 	case len(args) == 1 && args[0] == "replica":
 		go serve("8080", index("ok"))
 		tcp("9000", func(c net.Conn) {
@@ -88,7 +100,7 @@ func runRouting(args []string) {
 			}
 		})
 	default:
-		log.Fatal("usage: web routing loopback DIGEST|traffic|private|compression|host NAME|tcp|tcp-identify|internal VERSION|internal-broken VERSION|replica")
+		log.Fatal("usage: web routing loopback DIGEST|traffic|private|compression|host NAME|tcp|tcp-identify|internal VERSION|internal-broken VERSION|internal-probe HOST|internal-hold HOST|internal-once HOST|replica")
 	}
 }
 

@@ -8,5 +8,8 @@ From the repository root, run `docker build -f web/Dockerfile -t web .` then `do
 - `compression` serves 4096 plain bytes on `PORT`, with an event stream type on `/events` and the hostname instead on `/task`. The proxy decides whether to compress.
 - `host NAME` returns the name and incoming Host on `PORT`.
 - `tcp` and `tcp-identify` send a hostname banner then echo bytes on 2222. HTTP on `PORT` returns `ok` or `Hostname: HOST`, respectively.
-- `internal VERSION` serves the version on HTTP 8080 and sends it on TCP 9000, holding connections for one hour. `internal-broken VERSION` omits HTTP.
+- `internal VERSION` serves the version on HTTP 8080 and sends it on TCP 9000. It holds connections for one hour even if the client half-closes, unless the client sends `done` followed by a newline. `internal-broken VERSION` omits HTTP.
+- `internal-probe HOST` samples TCP 9000 every 200 ms and prints `UNIXSECONDS versionByName versionByCachedIPv4`. It resolves the name on each sample and keeps the first IPv4 address from startup for the second connection. Each path has one second to answer or reports `closed`.
+- `internal-hold HOST` prints the version from one connection to TCP 9000, then `closed UNIXSECONDS` when that connection closes. It never reconnects.
+- `internal-once HOST` prints one version from TCP 9000 or `closed` if the connection fails or the version does not arrive within two seconds.
 - `replica` serves `ok` on HTTP 8080 and prefixes one line on TCP 9000 with `pong:`.
