@@ -13,3 +13,4 @@ From the repository root, run `docker build -f web/Dockerfile -t web .` then `do
 - `internal-hold HOST` prints the version from one connection to TCP 9000, then `closed UNIXSECONDS` when that connection closes. It never reconnects.
 - `internal-once HOST` prints one version from TCP 9000 or `closed` if the connection fails or the version does not arrive within two seconds.
 - `replica` serves `ok` on HTTP 8080 and prefixes one line on TCP 9000 with `pong:`.
+- `replica-probe VIP:PORT DURATION` runs inside the DNS observer. It sends `ping-N` over a fresh TCP connection and expects `pong:ping-N`, with two seconds per socket operation. It prints `tcp N START_MS END_MS ok|fail DETAIL` in Unix milliseconds for every attempt, without retries or pauses. It finishes the current attempt when `/tmp/tenkai-stop` appears or the duration expires (for example, `175s`).

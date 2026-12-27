@@ -91,6 +91,8 @@ func runRouting(args []string) {
 		holdInternal(args[1])
 	case len(args) == 2 && args[0] == "internal-once":
 		fmt.Println(internalVersion(args[1], 2*time.Second))
+	case len(args) == 3 && args[0] == "replica-probe":
+		probeReplica(args[1], args[2])
 	case len(args) == 1 && args[0] == "replica":
 		go serve("8080", index("ok"))
 		tcp("9000", func(c net.Conn) {
@@ -100,7 +102,7 @@ func runRouting(args []string) {
 			}
 		})
 	default:
-		log.Fatal("usage: web routing loopback DIGEST|traffic|private|compression|host NAME|tcp|tcp-identify|internal VERSION|internal-broken VERSION|internal-probe HOST|internal-hold HOST|internal-once HOST|replica")
+		log.Fatal("usage: web routing loopback DIGEST|traffic|private|compression|host NAME|tcp|tcp-identify|internal VERSION|internal-broken VERSION|internal-probe HOST|internal-hold HOST|internal-once HOST|replica|replica-probe VIP:PORT DURATION")
 	}
 }
 
