@@ -46,6 +46,17 @@ jobs:
           cp "$volume/wiki.db" "$volume/without-journal.db"
           test "$(sqlite3 -readonly "$volume/without-journal.db" 'SELECT count(*) FROM wiki')" = 0
           test "$(sqlite3 -readonly "$volume/wiki.db" 'SELECT note FROM wiki')" = before
+      - name: Check the responding container and acknowledged writes
+        run: |
+          volume=$(mktemp -d)
+          id=$(docker run -d -v "$volume:/data" -p 127.0.0.1::8080 files serve --container --writes --upload)
+          trap 'docker rm -f "$id"' EXIT
+          url="http://$(docker port "$id" 8080)"
+          test "$(curl --retry 5 --retry-connrefused -fsS "$url/container")" = "${id:0:12}"
+          test "$(curl -fsS "$url/cgi-bin/write?note-42")" = ok
+          test -f "$volume/writes/note-42"
+          test "$(curl -fsS "$url/cgi-bin/upload")" = ok
+          test "$(cat "$volume/uploaded")" = uploaded
 
   image:
     needs: build-targets

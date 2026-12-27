@@ -22,6 +22,21 @@ func main() {
 		volumeWriter(args[1])
 	case len(args) == 2 && args[0] == "first-read":
 		firstRead(args[1])
+	case len(args) == 1 && args[0] == "seed":
+		// Keep the first restore observable while the second volume still holds the candidate's note.
+		for i := 1; i <= 20000; i++ {
+			if err := os.WriteFile(fmt.Sprintf("/data/%d", i), []byte("data\n"), 0644); err != nil {
+				log.Fatal(err)
+			}
+		}
+		if err := os.WriteFile("/extra/note", []byte("first\n"), 0644); err != nil {
+			log.Fatal(err)
+		}
+	case len(args) == 1 && args[0] == "candidate":
+		if err := os.WriteFile("/extra/note", []byte("candidate\n"), 0644); err != nil {
+			log.Fatal(err)
+		}
+		listen("9999")
 	case len(args) > 0 && args[0] == "serve":
 		serve(args[1:])
 	case len(args) == 1 && (args[0] == "start" || args[0] == "starts"):
@@ -64,7 +79,7 @@ func main() {
 		time.Sleep(4 * time.Second)
 		appendSync("/tmp/events", "stop"+suffix)
 	default:
-		log.Fatal("usage: files serve [flags] | start | starts | writer VERSION | journal | wiki replace|append | volume normal|large|blocked|crash | first-read HOST")
+		log.Fatal("usage: files serve [flags] | seed | candidate | start | starts | writer VERSION | journal | wiki replace|append | volume normal|large|blocked|crash | first-read HOST")
 	}
 }
 
