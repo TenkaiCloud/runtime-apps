@@ -2,7 +2,10 @@ module github.com/TenkaiCloud/runtime-apps
 
 go 1.27
 
-require modernc.org/sqlite v1.64.0
+require (
+	github.com/lib/pq v1.12.3
+	modernc.org/sqlite v1.64.0
+)
 
 require (
 	github.com/dustin/go-humanize v1.1.0 // indirect

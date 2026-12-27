@@ -22,15 +22,24 @@ func main() {
 }
 
 func run(args []string) error {
+	if len(args) == 1 && args[0] == "orders" {
+		return orders()
+	}
+	if len(args) > 0 && args[0] == "receipt" {
+		return receipt(args[1:])
+	}
 	if len(args) == 1 {
 		switch args[0] {
 		case "commands", "jobs":
 			return http.ListenAndServe(":8080", register(args[0] == "jobs"))
 		case "state", "events", "release":
 			return request("GET", "127.0.0.1", args[0], 3*time.Second)
-		case "shop", "notes":
+		case "shop", "notes", "preview":
 			mux := http.NewServeMux()
 			mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) })
+			if args[0] == "preview" {
+				mux.HandleFunc("GET /version", func(w http.ResponseWriter, r *http.Request) { http.ServeFile(w, r, "/version") })
+			}
 			if args[0] == "notes" {
 				// A restart must expose the restored file, not generate a new identity.
 				if _, err := os.Stat("/tmp/note"); errors.Is(err, os.ErrNotExist) {
@@ -91,7 +100,7 @@ func run(args []string) error {
 			return recoverNote(args[1])
 		}
 	}
-	return errors.New("usage: ledger commands|jobs|state|events|release|shop|notes|overwrite|fail|report or ledger up|down|write|note|recover SERVICE")
+	return errors.New("usage: ledger commands|jobs|state|events|release|shop|notes|overwrite|fail|report|preview|orders, ledger receipt MODE or ledger up|down|write|note|recover SERVICE")
 }
 
 func request(method, host, path string, timeout time.Duration) error {

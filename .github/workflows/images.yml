@@ -112,7 +112,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - if: matrix.app == 'files'
+      - if: matrix.app == 'files' || matrix.app == 'ledger'
         run: go mod download
       - run: go test ./${{ matrix.app }}/...
         env:
