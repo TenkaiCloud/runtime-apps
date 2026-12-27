@@ -2,9 +2,13 @@
 
 Build from the repository root with `docker build -f payments/Dockerfile -t payments .`. With the legacy Docker builder on Linux AMD64, add `--build-arg BUILDPLATFORM=linux/amd64 --build-arg TARGETARCH=amd64`. Run `go test ./payments` and `go vet ./payments` with Go 1.27.
 
-Use a fresh database and a private test network for each scenario. The two scenarios use the same stream and group for different orders. Bind `REDIS_URL` through the environment only. The client checks the `redis` scheme, user `tenkai`, expected hostname, port 6379 and database `/0`. It requires `NOAUTH` before authentication and `PONG` afterwards. The connection uses plaintext RESP2.
+Use a fresh database and a private test network for each scenario. The recovery scenarios use the same stream and group for different orders. Bind `REDIS_URL` through the environment only. The client checks the `redis` scheme, user `tenkai`, expected hostname, port 6379 and database `/0`. It requires `NOAUTH` before authentication and `PONG` afterwards. The connection uses plaintext RESP2.
 
 The image entrypoint is `payments`. Omit that first word for `docker run` arguments. Include it when overriding the executable or using `kubectl exec`. No command takes a URL, password or program as an argument.
+
+## Cache eviction
+
+Run `payments fill-cache` in the network namespace of the disposable Redis or Valkey container. Set the binding host to `127.0.0.1`. The client sets `hot` to `1`, reads it 50 times, then writes 400,000 distinct 1 KiB values without changing the memory limit. It prints `{"reads":50,"writes":400000}` only if every reply matched. The counts exclude authentication and the initial `SET hot`. Check eviction, `hot` and restart behavior separately with the database CLI.
 
 ## Project pause and recovery
 

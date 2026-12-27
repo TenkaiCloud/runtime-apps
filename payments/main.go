@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/signal"
 	"reflect"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -22,8 +23,14 @@ func main() {
 		})}
 		log.Fatal(s.ListenAndServe())
 	}
+	if len(args) == 1 && args[0] == "fill-cache" {
+		c := connect("127.0.0.1", false)
+		defer c.Close()
+		c.fillCache()
+		return
+	}
 	if len(args) != 4 || (args[0] != "redis" && args[0] != "valkey") || (args[1] != "durable" && args[1] != "snapshots" && args[1] != "cache") {
-		log.Fatal("usage: payments serve | payments ENGINE USAGE HOST PHASE")
+		log.Fatal("usage: payments serve | payments fill-cache | payments ENGINE USAGE HOST PHASE")
 	}
 	engine, usage, host, phase := args[0], args[1], args[2], args[3]
 	c := connect(host, strings.HasPrefix(phase, "crash:"))
@@ -43,6 +50,21 @@ func main() {
 	default:
 		c.recovery(engine, usage, phase)
 	}
+}
+
+func (c client) fillCache() {
+	c.expect("OK", "SET", "hot", "1")
+	reads, writes := 0, 0
+	for range 50 {
+		c.expect("1", "GET", "hot")
+		reads++
+	}
+	value := strings.Repeat("0", 1024)
+	for i := range 400_000 {
+		c.expect("OK", "SET", "key:"+strconv.Itoa(i), value)
+		writes++
+	}
+	json.NewEncoder(os.Stdout).Encode(map[string]int{"reads": reads, "writes": writes})
 }
 
 func (c client) pending() []any {
