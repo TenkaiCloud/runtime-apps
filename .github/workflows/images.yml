@@ -85,6 +85,7 @@ jobs:
           - app: payments
           - app: queue
           - app: ledger
+          - app: traffic
           - app: web
           # Rollbacks and draining require different manifests, not two tags on one image.
           - app: files
