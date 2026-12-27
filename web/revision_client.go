@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -15,10 +17,10 @@ import (
 // connection could hide a revision for the entire rollout.
 var revisionTransport = &http.Transport{DisableKeepAlives: true}
 
-func getRevision(host, port string) (string, error) {
+func getRevision(host, port, path string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+net.JoinHostPort(host, port)+"/", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+net.JoinHostPort(host, port)+path, nil)
 	if err != nil {
 		return "", err
 	}
@@ -35,21 +37,26 @@ func getRevision(host, port string) (string, error) {
 }
 
 func runRevisionClient(mode, service string) {
-	var interval time.Duration
+	port, path := "8080", "/"
+	interval := 200 * time.Millisecond
 	switch mode {
 	case "apply":
-		interval = 200 * time.Millisecond
+	case "recovery":
+		port, path = "80", "/api"
 	case "withdrawal":
 		interval = 500 * time.Millisecond
 	default:
-		log.Fatal("expected apply or withdrawal")
+		log.Fatal("expected apply, recovery or withdrawal")
 	}
 	for {
 		stamp := time.Now().UnixMilli()
-		body, err := getRevision(service, "8080")
-		// Apply records when the request started, withdrawal when it answered.
+		body, err := getRevision(service, port, path)
+		// Only withdrawal measures when the response arrived rather than when the request started.
 		if mode == "withdrawal" {
 			stamp = time.Now().UnixMilli()
+		}
+		if mode == "recovery" && err == nil {
+			body, err = recoverySample([]byte(body))
 		}
 		if err != nil {
 			fmt.Println(stamp, "error", err)
@@ -60,11 +67,30 @@ func runRevisionClient(mode, service string) {
 	}
 }
 
+func recoverySample(body []byte) (string, error) {
+	var reply struct {
+		Hostname   string `json:"hostname"`
+		RemoteAddr string `json:"remoteAddr"`
+	}
+	if err := json.Unmarshal(body, &reply); err != nil {
+		return "", err
+	}
+	if reply.Hostname == "" {
+		return "", errors.New("missing whoami hostname")
+	}
+	// Only whoami v1.11 reports the peer address. Hash the original bytes, including the final newline.
+	version := "A"
+	if reply.RemoteAddr != "" {
+		version = "B"
+	}
+	return fmt.Sprintf("%s %s %x", reply.Hostname, version, sha256.Sum256(body)), nil
+}
+
 func probeRevision(host, port string) error {
 	if net.ParseIP(host) == nil || (port != "8080" && port != "9090") {
 		return errors.New("expected Pod IP and port 8080 or 9090")
 	}
-	body, err := getRevision(host, port)
+	body, err := getRevision(host, port, "/")
 	if err != nil {
 		return err
 	}
